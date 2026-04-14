@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>DropLink · ImgBB power tool</title>
+  <!-- Font Awesome 6 (free CDN) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- QR Code Generator Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, sans-serif;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s;
+    }
+
+    /* Theme variables (light default) */
+    :root {
+      --bg-body: #f4f7fc;
+      --card-bg: #ffffff;
+      --text-primary: #1a2c3e;
+      --text-secondary: #2c3e50;
+      --border-light: #e2e8f0;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #10b981;
+      --progress-bg: #e2e8f0;
+      --shadow-sm: 0 8px 20px rgba(0,0,0,0.05);
+      --btn-secondary-bg: #f1f5f9;
+      --code-bg: #f8fafc;
+    }
+    body.dark {
+      --bg-body: #0f172a;
+      --card-bg: #1e293b;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --border-light: #334155;
+      --accent: #60a5fa;
+      --accent-hover: #3b82f6;
+      --progress-bg: #2d3a4e;
+      --btn-secondary-bg: #334155;
+      --code-bg: #0f172a;
+      --shadow-sm: 0 8px 20px rgba(0,0,0,0.3);
+    }
+
+    body {
+      background: var(--bg-body);
+      color: var(--text-primary);
+      padding: 1.5rem;
+      min-height: 100vh;
+    }
+
+    .app-container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    /* header + theme toggle */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 2rem;
+      gap: 1rem;
+    }
+    h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      letter-spacing: -0.3px;
+    }
+    .theme-toggle {
+      background: var(--btn-secondary-bg);
+      border: none;
+      border-radius: 3rem;
+      padding: 0.6rem 1.2rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* main upload card */
+    .upload-card {
+      background: var(--card-bg);
+      border-radius: 2rem;
+      padding: 1.8rem;
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--border-light);
+    }
+    .drag-area {
+      border: 2px dashed var(--accent);
+      border-radius: 1.5rem;
+      background: var(--bg-body);
+      padding: 2.2rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.2s;
+      margin-bottom: 1.2rem;
+    }
+    .drag-area i {
+      font-size: 2.8rem;
+      color: var(--accent);
+      margin-bottom: 0.8rem;
+    }
+    .drag-area p {
+      font-weight: 500;
+    }
+    .file-input {
+      display: none;
+    }
+    .progress-section {
+      margin: 1rem 0;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 10px;
+      background: var(--progress-bg);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s;
+    }
+    .upload-status {
+      font-size: 0.8rem;
+      margin-top: 5px;
+      text-align: center;
+    }
+    .action-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 0.8rem;
+    }
+    .btn-secondary {
+      background: var(--btn-secondary-bg);
+      border: none;
+      padding: 8px 20px;
+      border-radius: 2rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .btn-secondary:hover {
+      opacity: 0.8;
+      transform: scale(0.98);
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+    }
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.25);
+    }
+
+    /* gallery / recent uploads - simplified */
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      margin: 1rem 0 1.2rem 0;
+    }
+    .grid-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      margin-top: 0.5rem;
+    }
+    .image-card {
+      background: var(--card-bg);
+      border-radius: 1.2rem;
+      border: 1px solid var(--border-light);
+      overflow: hidden;
+      transition: all 0.2s;
+      padding: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 640px) {
+      .image-card {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+    .image-thumb {
+      width: 70px;
+      height: 70px;
+      object-fit: cover;
+      border-radius: 0.8rem;
+      background: var(--bg-body);
+      flex-shrink: 0;
+      border: 1px solid var(--border-light);
+    }
+    .image-info {
+      flex: 1;
+      min-width: 180px;
+    }
+    .image-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+      word-break: break-all;
+    }
+    .timestamp {
+      font-size: 0.7rem;
+      opacity: 0.7;
+      margin-bottom: 8px;
+    }
+    .link-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--btn-secondary-bg);
+      padding: 6px 12px;
+      border-radius: 2rem;
+      margin-top: 6px;
+    }
+    .direct-link-text {
+      font-size: 0.75rem;
+      font-family: monospace;
+      word-break: break-all;
+      flex: 1;
+      color: var(--text-secondary);
+    }
+    .copy-single-btn {
+      background: var(--accent);
+      border: none;
+      padding: 5px 12px;
+      border-radius: 2rem;
+      font-size: 0.7rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: white;
+      font-weight: 500;
+      transition: 0.2s;
+    }
+    .copy-single-btn:hover {
+      background: var(--accent-hover);
+      transform: scale(0.96);
+    }
+    .delete-item-btn {
+      background: rgba(239, 68, 68, 0.15);
+      border: none;
+      padding: 5px 12px;
+      border-radius: 2rem;
+      font-size: 0.7rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--danger);
+      font-weight: 500;
+      transition: 0.2s;
+    }
+    .delete-item-btn:hover {
+      background: rgba(239, 68, 68, 0.3);
+    }
+    .qr-code-mini {
+      width: 50px;
+      height: 50px;
+      background: white;
+      border-radius: 12px;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+    .right-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      margin-top: 2rem;
+      opacity: 0.7;
+      padding: 1rem;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 2.5rem;
+      background: var(--card-bg);
+      border-radius: 2rem;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <div class="header">
+    <h1><i class="fas fa-cloud-upload-alt"></i> DropLink</h1>
+    <button class="theme-toggle" id="themeToggleBtn"><i class="fas fa-moon"></i> Dark mode</button>
+  </div>
+
+  <!-- MAIN UPLOAD CARD -->
+  <div class="upload-card">
+    <div class="drag-area" id="dragArea">
+      <i class="fas fa-images"></i>
+      <p>Drag & drop images here or <strong>click to browse</strong></p>
+      <p style="font-size: 0.75rem; margin-top: 8px;">Supports JPG, PNG, GIF, WebP (Max 32MB)</p>
+      <input type="file" id="fileInput" multiple accept="image/*" class="file-input">
+    </div>
+
+    <div class="progress-section" id="progressSection" style="display: none;">
+      <div class="progress-bar"><div class="progress-fill" id="uploadProgressFill"></div></div>
+      <div class="upload-status" id="uploadStatusText">Ready</div>
+    </div>
+
+    <div class="action-row">
+      <button id="bulkCopyBtn" class="btn-secondary"><i class="fas fa-copy"></i> Copy all links</button>
+      <button id="clearHistoryBtn" class="btn-secondary btn-danger"><i class="fas fa-trash-alt"></i> Clear history</button>
+    </div>
+  </div>
+
+  <!-- HISTORY SECTION - SIMPLIFIED: only thumbnail, link with copy, delete, and QR -->
+  <div class="history-header">
+    <h3><i class="fas fa-history"></i> Upload history <span id="historyCount">(0)</span></h3>
+    <span style="font-size: 0.7rem;"><i class="fas fa-database"></i> Saved locally</span>
+  </div>
+  <div id="historyContainer" class="grid-list">
+    <div class="empty-state"> Your uploaded images will appear here</div>
+  </div>
+  <footer>Developed by Md Tohid</footer>
+</div>
+
+<script>
+  // ------------------- CONFIG --------------------
+  const API_KEY = "38af67e8ea24b4aaebfc239334ef220a";
+  const UPLOAD_URL = `https://api.imgbb.com/1/upload?key=${API_KEY}`;
+
+  // Global state
+  let uploadHistory = [];     // each item: { id, name, directLink, htmlCode, markdown, bbcode, thumbnail, timestamp }
+
+  // DOM elements
+  const dragArea = document.getElementById('dragArea');
+  const fileInput = document.getElementById('fileInput');
+  const historyContainer = document.getElementById('historyContainer');
+  const progressSection = document.getElementById('progressSection');
+  const progressFill = document.getElementById('uploadProgressFill');
+  const uploadStatusText = document.getElementById('uploadStatusText');
+  const bulkCopyBtn = document.getElementById('bulkCopyBtn');
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+  const historyCountSpan = document.getElementById('historyCount');
+  const themeToggleBtn = document.getElementById('themeToggleBtn');
+
+  // Helper: Load/save localStorage
+  function loadHistory() {
+    const stored = localStorage.getItem('imgbb_nexus_history_v2');
+    if(stored) {
+      try {
+        uploadHistory = JSON.parse(stored);
+        uploadHistory = uploadHistory.map(item => ({ ...item, id: item.id || Date.now() + Math.random() }));
+      } catch(e) { uploadHistory = []; }
+    } else {
+      uploadHistory = [];
+    }
+    renderHistory();
+  }
+  
+  function saveHistory() {
+    localStorage.setItem('imgbb_nexus_history_v2', JSON.stringify(uploadHistory));
+    renderHistory();
+  }
+
+  // upload single file to imgbb with progress
+  async function uploadToImgBB(file) {
+    return new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append('image', file);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', UPLOAD_URL, true);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const percent = Math.round((e.loaded / e.total) * 100);
+          progressFill.style.width = `${percent}%`;
+          uploadStatusText.innerText = `Uploading ${file.name}: ${percent}%`;
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status === 200) {
+          try {
+            const json = JSON.parse(xhr.responseText);
+            if (json.success) {
+              const data = json.data;
+              const result = {
+                directLink: data.url,
+                htmlCode: data.html || `<img src="${data.url}">`,
+                markdown: `![${data.title || 'image'}](${data.url})`,
+                bbcode: `[img]${data.url}[/img]`,
+                thumbnail: data.thumb?.url || data.url,
+                name: data.title || file.name
+              };
+              resolve(result);
+            } else {
+              reject(new Error(json.error?.message || 'Upload failed'));
+            }
+          } catch(e) { reject(e); }
+        } else reject(new Error(`HTTP ${xhr.status}`));
+      };
+      xhr.onerror = () => reject(new Error('Network error'));
+      xhr.send(formData);
+    });
+  }
+
+  // show progress UI
+  function showProgress(show = true) {
+    progressSection.style.display = show ? 'block' : 'none';
+    if(!show) progressFill.style.width = '0%';
+  }
+
+  // Auto copy function (always on - copies direct link after each upload)
+  async function autoCopyToClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      uploadStatusText.innerText = uploadStatusText.innerText + "  Link copied!";
+      setTimeout(() => {
+        if(uploadStatusText.innerText && uploadStatusText.innerText.includes("Link copied")) {
+          if(!uploadStatusText.innerText.includes("Uploading")) {
+            uploadStatusText.innerText = "Ready";
+          }
+        }
+      }, 2000);
+    } catch(e) { console.warn("copy failed"); }
+  }
+
+  // process multiple files
+  async function handleFiles(files) {
+    if(!files.length) return;
+    showProgress(true);
+    let successCount = 0;
+    for(let i=0; i<files.length; i++) {
+      let file = files[i];
+      if(!file.type.startsWith('image/')) {
+        uploadStatusText.innerText = `Skipped: ${file.name} (not image)`;
+        continue;
+      }
+      try {
+        uploadStatusText.innerText = `Uploading ${file.name}...`;
+        const uploadResult = await uploadToImgBB(file);
+        // Build history item
+        const now = new Date();
+        const newItem = {
+          id: Date.now() + Math.random() + i,
+          name: file.name,
+          directLink: uploadResult.directLink,
+          htmlCode: uploadResult.htmlCode,
+          markdown: uploadResult.markdown,
+          bbcode: uploadResult.bbcode,
+          thumbnail: uploadResult.thumbnail,
+          timestamp: now.toLocaleString(),
+          createdAt: now.getTime()
+        };
+        uploadHistory.unshift(newItem);
+        saveHistory();
+        
+        // Auto copy direct link after successful upload
+        await autoCopyToClipboard(newItem.directLink);
+        uploadStatusText.innerText = ` ${file.name} uploaded!`;
+        successCount++;
+      } catch(err) {
+        uploadStatusText.innerText = ` ${file.name}: ${err.message}`;
+        console.error(err);
+      }
+    }
+    showProgress(false);
+    if(successCount > 0) {
+      uploadStatusText.innerText = ` Completed ${successCount} file(s)`;
+      setTimeout(() => { 
+        if(uploadStatusText.innerText.includes('Completed')) uploadStatusText.innerText = 'Ready'; 
+      }, 2500);
+    } else {
+      uploadStatusText.innerText = 'Ready';
+    }
+  }
+
+  // Simplified render: only thumbnail, name, timestamp, direct link + copy button, delete button, and QR code
+  function renderHistory() {
+    if(!historyContainer) return;
+    if(uploadHistory.length === 0) {
+      historyContainer.innerHTML = `<div class="empty-state"><i class="fas fa-cloud-upload-alt" style="font-size:2rem; margin-bottom:0.8rem; opacity:0.5;"></i><p> No uploads yet. Upload your first image!</p></div>`;
+      historyCountSpan.innerText = `(0)`;
+      return;
+    }
+    historyCountSpan.innerText = `(${uploadHistory.length})`;
+    historyContainer.innerHTML = '';
+    
+    uploadHistory.forEach((item) => {
+      const card = document.createElement('div');
+      card.className = 'image-card';
+      const qrId = `qr-simple-${item.id}`;
+      
+      // Inner structure: thumbnail, info (name, timestamp, link row), QR and delete button
+      card.innerHTML = `
+        <img class="image-thumb" src="${escapeHtml(item.thumbnail)}" alt="thumb" loading="lazy" onerror="this.src='https://placehold.co/70x70?text=Error'">
+        <div class="image-info">
+          <div class="image-name"><i class="far fa-file-image"></i> ${escapeHtml(item.name.length > 35 ? item.name.substring(0, 32) + '...' : item.name)}</div>
+          <div class="timestamp"><i class="far fa-clock"></i> ${escapeHtml(item.timestamp)}</div>
+          <div class="link-container">
+            <span class="direct-link-text" id="link-text-${item.id}">${escapeHtml(item.directLink)}</span>
+            <button class="copy-single-btn" data-link="${escapeHtml(item.directLink)}" data-id="${item.id}"><i class="fas fa-copy"></i> Copy</button>
+          </div>
+        </div>
+        <div class="right-actions">
+          <div id="${qrId}" class="qr-code-mini"></div>
+          <button class="delete-item-btn" data-id="${item.id}"><i class="fas fa-trash-alt"></i> Delete</button>
+        </div>
+      `;
+      historyContainer.appendChild(card);
+      
+      // Generate QR code
+      try {
+        const qrDiv = document.getElementById(qrId);
+        if(qrDiv) {
+          qrDiv.innerHTML = "";
+          new QRCode(qrDiv, {
+            text: item.directLink,
+            width: 50,
+            height: 50,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+      } catch(e) { console.warn("QR error"); }
+      
+      // Attach copy event for this card's copy button
+      const copyBtn = card.querySelector('.copy-single-btn');
+      if(copyBtn) {
+        copyBtn.addEventListener('click', (e) => {
+          const link = copyBtn.getAttribute('data-link');
+          copyToClipboard(link);
+        });
+      }
+      
+      // Delete event
+      const delBtn = card.querySelector('.delete-item-btn');
+      if(delBtn) {
+        delBtn.addEventListener('click', (e) => {
+          const id = parseFloat(delBtn.getAttribute('data-id'));
+          uploadHistory = uploadHistory.filter(i => i.id !== id);
+          saveHistory();
+          showToast(' Image removed from history');
+        });
+      }
+    });
+  }
+
+  function escapeHtml(str) { 
+    if(!str) return '';
+    return String(str).replace(/[&<>]/g, function(m){
+      if(m==='&') return '&amp;'; 
+      if(m==='<') return '&lt;'; 
+      if(m==='>') return '&gt;'; 
+      return m;
+    });
+  }
+  
+  async function copyToClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(' Link copied!');
+    } catch(e) { 
+      alert('Manual copy: ' + text);
+    }
+  }
+  
+  function showToast(msg) {
+    let toast = document.createElement('div');
+    toast.innerText = msg;
+    toast.style.position = 'fixed';
+    toast.style.bottom = '20px';
+    toast.style.left = '50%';
+    toast.style.transform = 'translateX(-50%)';
+    toast.style.backgroundColor = 'var(--accent)';
+    toast.style.color = 'white';
+    toast.style.padding = '8px 18px';
+    toast.style.borderRadius = '40px';
+    toast.style.zIndex = '999';
+    toast.style.fontSize = '0.8rem';
+    toast.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)';
+    toast.style.fontWeight = '500';
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 1500);
+  }
+
+  // bulk copy all direct links
+  function bulkCopyAllLinks() {
+    if(uploadHistory.length === 0) {
+      showToast('No links to copy');
+      return;
+    }
+    const allLinks = uploadHistory.map(item => item.directLink).join('\n');
+    copyToClipboard(allLinks);
+    showToast(` Copied ${uploadHistory.length} link(s)`);
+  }
+
+  // clear history confirmation
+  function clearHistory() {
+    if(confirm('Delete all local upload history? (Images remain on ImgBB server)')) {
+      uploadHistory = [];
+      saveHistory();
+      showToast('History cleared');
+    }
+  }
+
+  // Drag & Drop + file selection
+  function setupDragAndDrop() {
+    dragArea.addEventListener('click', () => fileInput.click());
+    dragArea.addEventListener('dragover', (e) => { 
+      e.preventDefault(); 
+      dragArea.style.opacity = '0.7'; 
+      dragArea.style.borderColor = 'var(--accent-hover)';
+    });
+    dragArea.addEventListener('dragleave', () => { 
+      dragArea.style.opacity = '1'; 
+      dragArea.style.borderColor = 'var(--accent)';
+    });
+    dragArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragArea.style.opacity = '1';
+      dragArea.style.borderColor = 'var(--accent)';
+      const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+      if(files.length) handleFiles(files);
+      else showToast('Only images are supported');
+    });
+    fileInput.addEventListener('change', (e) => {
+      if(e.target.files.length) handleFiles(Array.from(e.target.files));
+      fileInput.value = '';
+    });
+  }
+
+  // Paste from clipboard
+  document.addEventListener('paste', async (e) => {
+    const items = e.clipboardData.items;
+    for(let item of items) {
+      if(item.type.indexOf('image') !== -1) {
+        const blob = item.getAsFile();
+        if(blob) {
+          const file = new File([blob], 'pasted_image.png', { type: blob.type });
+          handleFiles([file]);
+          showToast(' Uploading pasted image');
+        }
+        break;
+      }
+    }
+  });
+
+  // Theme toggle
+  function initTheme() {
+    const savedTheme = localStorage.getItem('nexus_theme_v2');
+    if(savedTheme === 'dark') document.body.classList.add('dark');
+    else document.body.classList.remove('dark');
+    updateThemeButton();
+    themeToggleBtn.addEventListener('click', () => {
+      document.body.classList.toggle('dark');
+      const isDark = document.body.classList.contains('dark');
+      localStorage.setItem('nexus_theme_v2', isDark ? 'dark' : 'light');
+      updateThemeButton();
+    });
+  }
+  
+  function updateThemeButton() {
+    const isDark = document.body.classList.contains('dark');
+    themeToggleBtn.innerHTML = isDark ? '<i class="fas fa-sun"></i> Light mode' : '<i class="fas fa-moon"></i> Dark mode';
+  }
+
+  // Bulk and clear buttons
+  bulkCopyBtn.addEventListener('click', bulkCopyAllLinks);
+  clearHistoryBtn.addEventListener('click', clearHistory);
+
+  // initial
+  loadHistory();
+  setupDragAndDrop();
+  initTheme();
+</script>
+</body>
+</html>
